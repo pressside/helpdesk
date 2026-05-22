@@ -1,0 +1,16 @@
+spring:
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+jwt:
+  secret: aGVscGRlc2tTZWNyZXRLZXlGb3JKWVQYMDM2TXVzdEJlQXRMZWFzdDMyQnl0ZXM=
+  expiration-ms: 86400000
+
+logging:
+  level:
+    com.helpdesk: DEBUG
+    org.flywaydb: DEBUG

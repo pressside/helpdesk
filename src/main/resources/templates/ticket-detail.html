@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'Helpdesk — ' + ${ticket.title}">Helpdesk — Тікет</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container-fluid px-4 py-4">
+
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="mb-3">
+        <a th:href="@{/dashboard}" class="text-decoration-none text-muted small">← Назад до списку</a>
+    </div>
+
+    <div class="row g-4">
+
+        <!-- Main ticket info -->
+        <div class="col-lg-8">
+            <div class="card shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <h2 class="h4 fw-bold mb-0" th:text="${ticket.title}"></h2>
+                        <span class="badge fs-6 ms-2"
+                              th:class="'badge fs-6 ms-2 ' + ${ticket.status.badgeClass}"
+                              th:text="${ticket.status.label}"></span>
+                    </div>
+
+                    <p class="text-body mb-4" th:text="${ticket.description}"></p>
+
+                    <div class="row g-3 small text-muted">
+                        <div class="col-sm-6">
+                            <strong>Пріоритет:</strong>
+                            <span th:class="'badge ms-1 ' + ${ticket.priority.badgeClass}"
+                                  th:text="${ticket.priority.label}"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <strong>Автор:</strong>
+                            <span th:text="${ticket.ownerEmail}"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <strong>Виконавець:</strong>
+                            <span th:text="${ticket.assigneeEmail != null ? ticket.assigneeEmail : 'Не призначено'}"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <strong>Створено:</strong>
+                            <span th:text="${#temporals.format(ticket.createdAt, 'dd.MM.yyyy HH:mm')}"></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <strong>Оновлено:</strong>
+                            <span th:text="${#temporals.format(ticket.updatedAt, 'dd.MM.yyyy HH:mm')}"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comments -->
+            <div class="card shadow-sm">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-semibold">
+                        Коментарі
+                        <span id="comment-count" class="badge bg-secondary ms-1"
+                              th:text="${#lists.size(comments)}"></span>
+                    </h5>
+                    <span id="live-badge" class="badge bg-success d-none">
+                        <span class="me-1">●</span>Нове повідомлення
+                    </span>
+                </div>
+                <div class="card-body p-4">
+
+                    <div id="comments-list">
+                        <div th:if="${#lists.isEmpty(comments)}" id="no-comments"
+                             class="text-muted small mb-4">Коментарів поки немає.</div>
+
+                        <div th:each="c : ${comments}" class="d-flex gap-3 mb-4" th:attr="data-comment-id=${c.id}">
+                            <div class="flex-shrink-0">
+                                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
+                                     style="width:36px;height:36px;font-size:.75rem;font-weight:600;"
+                                     th:text="${#strings.substring(c.authorEmail, 0, 1).toUpperCase()}"></div>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="bg-white border rounded p-3">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span class="fw-medium small" th:text="${c.authorEmail}"></span>
+                                        <span class="text-muted small"
+                                              th:text="${#temporals.format(c.createdAt, 'dd.MM.yyyy HH:mm')}"></span>
+                                    </div>
+                                    <p class="mb-0 small" th:text="${c.content}"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="my-3">
+                    <h6 class="fw-semibold mb-3">Додати коментар</h6>
+                    <form th:action="@{/tickets/{id}/comments(id=${ticket.id})}" method="post">
+                        <div class="mb-3">
+                            <textarea name="content" class="form-control" rows="3"
+                                      placeholder="Напишіть коментар..." required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">Надіслати</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Agent panel (sidebar) -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-warning mb-4" sec:authorize="hasAnyRole('AGENT','MANAGER','ADMIN')">
+                <div class="card-header bg-warning bg-opacity-10 border-warning py-3">
+                    <h5 class="mb-0 fw-semibold text-warning-emphasis">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor"
+                             class="bi bi-tools me-2 mb-1" viewBox="0 0 16 16">
+                            <path d="M1 0 0 1l2.2 3.081a1 1 0 0 0 .815.419h.07a1 1 0 0 1 .708.293l2.675 2.675-2.617 2.654A3.003 3.003 0 0 0 0 13a3 3 0 1 0 5.878-.851l2.654-2.617.968.968-.305.914a1 1 0 0 0 .242 1.023l3.27 3.27a.997.997 0 0 0 1.414 0l1.586-1.586a.997.997 0 0 0 0-1.414l-3.27-3.27a1 1 0 0 0-1.023-.242L10.5 9.5l-.96-.96 2.68-2.643A3.005 3.005 0 0 0 16 3q0-.405-.102-.777l-2.14 2.141L12 4l-.364-1.757L13.777.102a3 3 0 0 0-3.675 3.68L7.462 6.46 4.793 3.793a1 1 0 0 1-.293-.707v-.071a1 1 0 0 0-.419-.814z"/>
+                        </svg>
+                        Панель агента
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+
+                    <label class="form-label fw-medium small">Статус</label>
+                    <div class="mb-4">
+                        <div class="d-flex flex-wrap gap-2">
+                            <th:block th:each="s : ${allStatuses}">
+                                <!-- Current status — highlighted, not clickable -->
+                                <span th:if="${s == ticket.status}"
+                                      th:class="'badge px-3 py-2 fs-6 ' + ${s.badgeClass}"
+                                      th:text="${s.label}"></span>
+                                <!-- Available transition — clickable form button -->
+                                <form th:if="${availableStatuses.contains(s)}"
+                                      th:action="@{/tickets/{id}/status(id=${ticket.id})}"
+                                      method="post" class="m-0">
+                                    <input type="hidden" name="status" th:value="${s.name()}">
+                                    <button type="submit"
+                                            th:class="'btn btn-sm btn-outline-secondary px-3'"
+                                            th:text="'→ ' + ${s.label}"></button>
+                                </form>
+                                <!-- Invalid transition — greyed out -->
+                                <span th:if="${s != ticket.status and !availableStatuses.contains(s)}"
+                                      class="badge px-3 py-2 fs-6 bg-light text-muted border"
+                                      style="opacity:.45"
+                                      th:text="${s.label}"></span>
+                            </th:block>
+                        </div>
+                        <div th:if="${availableStatuses.isEmpty()}" class="mt-2">
+                            <span class="text-muted small">Тікет закрито — зміна статусу недоступна</span>
+                        </div>
+                    </div>
+
+                    <label class="form-label fw-medium small">Змінити пріоритет</label>
+                    <form th:action="@{/tickets/{id}/priority(id=${ticket.id})}" method="post" class="mb-4">
+                        <div class="input-group">
+                            <select name="priority" class="form-select form-select-sm">
+                                <option th:each="p : ${allPriorities}"
+                                        th:value="${p.name()}"
+                                        th:text="${p.label}"
+                                        th:selected="${p == ticket.priority}"></option>
+                            </select>
+                            <button type="submit" class="btn btn-info btn-sm text-white">Зберегти</button>
+                        </div>
+                    </form>
+
+                    <!-- Assign: show only if not yet assigned -->
+                    <div th:if="${ticket.assigneeEmail == null}">
+                        <form th:action="@{/tickets/{id}/assign(id=${ticket.id})}" method="post" class="mb-4">
+                            <button type="submit" class="btn btn-success btn-sm w-100">Взяти в роботу</button>
+                        </form>
+                    </div>
+                    <div th:unless="${ticket.assigneeEmail == null}" class="mb-4">
+                        <div class="alert alert-info py-2 small mb-0">
+                            Тікет вже взято в роботу:
+                            <strong th:text="${ticket.assigneeEmail}"></strong>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <form th:action="@{/tickets/{id}/delete(id=${ticket.id})}" method="post"
+                          onsubmit="return confirm('Видалити тікет?')">
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100">Видалити тікет</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- User info card -->
+            <div class="card shadow-sm" sec:authorize="!hasAnyRole('AGENT','MANAGER','ADMIN')">
+                <div class="card-body p-4">
+                    <h6 class="fw-semibold mb-3">Інформація про тікет</h6>
+                    <p class="small text-muted mb-2">
+                        <strong>Статус:</strong>
+                        <span th:class="'badge ms-1 ' + ${ticket.status.badgeClass}"
+                              th:text="${ticket.status.label}"></span>
+                    </p>
+                    <p class="small text-muted mb-0">
+                        Для зміни статусу або пріоритету зверніться до агента підтримки.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+const TICKET_ID = /*[[${ticket.id}]]*/ 0;
+
+function formatDateTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' })
+        + ' ' + d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+}
+
+function buildComment(c) {
+    const initial = c.authorEmail.charAt(0).toUpperCase();
+    return `<div class="d-flex gap-3 mb-4" data-comment-id="${c.id}">
+        <div class="flex-shrink-0">
+            <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
+                 style="width:36px;height:36px;font-size:.75rem;font-weight:600;">${initial}</div>
+        </div>
+        <div class="flex-grow-1">
+            <div class="bg-white border rounded p-3">
+                <div class="d-flex justify-content-between mb-1">
+                    <span class="fw-medium small">${c.authorEmail}</span>
+                    <span class="text-muted small">${formatDateTime(c.createdAt)}</span>
+                </div>
+                <p class="mb-0 small">${c.content}</p>
+            </div>
+        </div>
+    </div>`;
+}
+
+function showLiveBadge() {
+    const badge = document.getElementById('live-badge');
+    badge.classList.remove('d-none');
+    setTimeout(() => badge.classList.add('d-none'), 2000);
+}
+
+let lastCommentId = null;
+
+async function pollComments() {
+    try {
+        const res = await fetch(`/api/tickets/${TICKET_ID}/comments`);
+        if (res.status === 401) { location.href = '/login'; return; }
+        if (!res.ok) return;
+        const comments = await res.json();
+
+        const latestId = comments.length > 0 ? comments[comments.length - 1].id : null;
+        if (latestId === lastCommentId) return;
+
+        const list = document.getElementById('comments-list');
+        const noComments = document.getElementById('no-comments');
+        const countBadge = document.getElementById('comment-count');
+
+        if (lastCommentId === null) {
+            // первый запрос — просто сохраняем состояние, не перерисовываем
+            lastCommentId = latestId;
+            return;
+        }
+
+        // Добавляем только новые комментарии
+        const rendered = new Set([...list.querySelectorAll('[data-comment-id]')].map(el => Number(el.dataset.commentId)));
+        const newComments = comments.filter(c => !rendered.has(c.id));
+
+        if (newComments.length > 0) {
+            if (noComments) noComments.remove();
+            const hr = list.nextElementSibling; // hr перед формой
+            newComments.forEach(c => {
+                list.insertAdjacentHTML('beforeend', buildComment(c));
+            });
+            countBadge.textContent = comments.length;
+            lastCommentId = latestId;
+            showLiveBadge();
+            // прокрутка вниз
+            list.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    } catch (_) {}
+}
+
+setInterval(pollComments, 3000);
+</script>
+</body>
+</html>
